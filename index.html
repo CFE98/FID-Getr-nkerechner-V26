@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>FID-BAR System</title>
+
+<style>
+:root {
+  --bg: #1f3355;
+  --card: #243e63;
+  --orange: #ff7a00;
+  --yellow: #ffd500;
+  --danger: #8b1d1d;
+}
+
+/* Grund-Styles */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: Arial, Helvetica, sans-serif;
+  user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.app {
+  height: 100vh;
+  padding: 5px;
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  gap: 5px;
+}
+
+/* Header-Kachel mit variabler Hintergrundfarbe */
+header {
+  width: 100%;
+  border-radius: 12px;
+  padding: 5px 0;
+  text-align: center;
+}
+
+h1 {
+  font-size: 32px;
+  color: #000;
+  letter-spacing: 1px;
+  cursor: pointer;
+  margin: 0;
+}
+
+h1 span {
+  font-size: 0.6em;
+  margin-left: 6px;
+}
+
+/* Top-Cards */
+.top {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.top-card {
+  border: 3px solid var(--orange);
+  border-radius: 12px;
+  text-align: center;
+  padding: 4px;
+  font-size: 16px;
+  color: #fff;
+}
+
+.top-card strong {
+  display: block;
+  font-size: 20px;
+  margin-top: 2px;
+}
+
+.total {
+  background: var(--orange);
+  color: #000;
+}
+
+/* Grid für Getränkekacheln */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Drink-Karten */
+.drink {
+  position: relative;
+  border: 3px solid var(--orange);
+  border-radius: 12px;
+  background: var(--card);
+  padding: 6px 8px;
+  display: grid;
+  grid-template-rows: auto auto;
+  color: #fff;
+  font-size: 16px;
+  touch-action: pan-y;
+  transition: transform 0.1s;
+}
+
+.drink.active { border-color: var(--yellow); }
+
+.drink-name { line-height: 1.1; margin-bottom: 2px; }
+.price { font-weight: bold; font-size: 18px; align-self: start; }
+
+.count {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  background: var(--yellow);
+  color: #000;
+  font-size: 14px;
+  font-weight: bold;
+  padding: 2px 6px;
+  border-radius: 8px;
+}
+
+.minus { background: var(--danger); }
+
+.reset {
+  background: var(--orange);
+  color: #000;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  font-size: 18px;
+  text-align: center;
+}
+
+.reset small { font-size: 10px; color: #000; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <h1 id="pageTitle">FID-BAR <span>⮕</span></h1>
+  </header>
+
+  <div class="top" id="topCards">
+    <div class="top-card" id="drinkCard">
+      Getränkepreis
+      <strong id="drinkSum">0,00 €</strong>
+    </div>
+    <div class="top-card" id="pfandCard">
+      Pfand
+      <strong id="pfandInfo">0 - 0</strong>
+    </div>
+    <div class="top-card total" id="totalCard">
+      Gesamt
+      <strong id="totalSum">0,00 €</strong>
+    </div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+</div>
+
+<script>
+const pageOrder = ["FID-BAR","FID-Bier&WeinBar","FID-SmokingArea"];
+const pageColors = {
+  "FID-BAR": "#b3e5fc",             // Hellblau
+  "FID-Bier&WeinBar": "#ffe0b2",    // Hellorange
+  "FID-SmokingArea": "#c8e6c9"       // Hellgrün
+};
+
+const pages = {
+  "FID-BAR": {
+    drinks: [
+      {name:"Bacardi Cola", price:4.00, pfand:1},
+      {name:"Bacardi Razz", price:3.50, pfand:1},
+      {name:"Berliner Luft", price:3.00, pfand:0},
+      {name:"Cola / Orange", price:2.50, pfand:1},
+      {name:"Cola Rum", price:3.50, pfand:1},
+      {name:"FID-Träger", price:16.00, pfand:4},
+      {name:"Flügerl", price:4.00, pfand:1},
+      {name:"Flying Hirsch", price:4.50, pfand:1},
+      {name:"Jacky Bull", price:4.50, pfand:1},
+      {name:"Jacky Cola", price:4.00, pfand:1},
+      {name:"Jägermeister", price:3.00, pfand:0},
+      {name:"Märzen", price:4.00, pfand:1},
+      {name:"Red Bull", price:3.50, pfand:1},
+      {name:"Skiwasser", price:3.50, pfand:1},
+      {name:"Vodka Bull", price:4.50, pfand:1},
+      {name:"Vodka Orange", price:4.00, pfand:1}
+    ],
+    pfandEnabled: true
+  },
+  "FID-Bier&WeinBar": {
+    drinks: [
+      {name:"½ Bier / Radler", price:4.50, pfand:0},
+      {name:"⅓ Bier / Radler", price:4.00, pfand:0},
+      {name:"¼ Gspritzter", price:3.00, pfand:0},
+      {name:"½ Sommerspritzer", price:4.50, pfand:0},
+      {name:"¼ Fetzi / Cola weiß", price:4.00, pfand:0},
+      {name:"½ Fetzi / Cola weiß", price:6.50, pfand:0},
+      {name:"½ Limo", price:3.00, pfand:0},
+      {name:"Mineral 0,5l", price:2.50, pfand:0},
+      {name:"Kaffee", price:3.00, pfand:0},
+      {name:"Leberkäsesemmel", price:4.00, pfand:0},
+      {name:"Käseweckerl", price:4.00, pfand:0},
+      {name:"Schinkenweckerl", price:4.00, pfand:0},
+      {name:"Bosna - klein", price:4.50, pfand:0},
+      {name:"Bosna - groß", price:5.00, pfand:0}
+    ],
+    pfandEnabled: false
+  },
+  "FID-SmokingArea": {
+    drinks: [
+      {name:"Glühmost", price:3.50, pfand:0},
+      {name:"Baumgartner Märzen 0,33l", price:4.00, pfand:1},
+      {name:"Berliner Luft", price:3.00, pfand:0},
+      {name:"Jägermeister", price:3.00, pfand:0},
+      {name:"Skiwasser", price:3.50, pfand:1},
+      {name:"Leberkäsesemmel", price:4.00, pfand:0},
+      {name:"Zigaretten", price:8.50, pfand:0},
+      {name:"SNUS", price:8.50, pfand:0}
+    ],
+    pfandEnabled: true
+  }
+};
+
+let currentPageIndex = 0;
+let currentPage = pageOrder[currentPageIndex];
+let counts = {};
+let totalPrice = 0;
+let pfandSum = 0;
+let pfandMinus = 0;
+
+const grid = document.getElementById("grid");
+const pageTitle = document.getElementById("pageTitle");
+const pfandCard = document.getElementById("pfandCard");
+const drinkCard = document.getElementById("drinkCard");
+const totalCard = document.getElementById("totalCard");
+
+// Seitenwechsel
+pageTitle.addEventListener("click", () => {
+  currentPageIndex = (currentPageIndex + 1) % pageOrder.length;
+  currentPage = pageOrder[currentPageIndex];
+  pageTitle.innerHTML = currentPage + ' <span>⮕</span>';
+  document.querySelector("header").style.backgroundColor = pageColors[currentPage];
+  counts = {}; totalPrice = 0; pfandSum = 0; pfandMinus = 0;
+  update();
+});
+
+document.querySelector("header").style.backgroundColor = pageColors[currentPage];
+
+function addSwipeHandlers(div, index, drink) {
+  let startX = 0;
+  div.addEventListener("touchstart", e => startX = e.touches[0].clientX);
+  div.addEventListener("touchend", e => {
+    const endX = e.changedTouches[0].clientX;
+    if(Math.abs(endX - startX) > 30) { // echte Wischbewegung
+      if(drink.name) {
+        if(counts[drink.name] > 0) {
+          counts[drink.name]--;
+          totalPrice -= drink.price;
+          if(pages[currentPage].pfandEnabled) pfandSum -= drink.pfand;
+          div.style.transform = "translateX(-5px)";
+          setTimeout(()=>{ div.style.transform=""; update(); }, 100);
+        }
+      } else if(drink.isPfand) {
+        if(pfandMinus > 0) {
+          pfandMinus--;
+          div.style.transform = "translateX(-5px)";
+          setTimeout(()=>{ div.style.transform=""; update(); }, 100);
+        }
+      }
+    }
+  });
+}
+
+function render() {
+  const page = pages[currentPage];
+  grid.innerHTML = "";
+
+  if(currentPage === "FID-Bier&WeinBar") {
+    drinkCard.style.display = "none";
+    pfandCard.style.display = "none";
+    totalCard.style.gridColumn = "1 / span 3";
+  } else {
+    drinkCard.style.display = "block";
+    pfandCard.style.display = page.pfandEnabled ? "block" : "none";
+    totalCard.style.gridColumn = "auto";
+  }
+
+  page.drinks.forEach((d, index) => {
+    const c = counts[d.name] || 0;
+    const div = document.createElement("div");
+    div.className = "drink" + (c ? " active" : "");
+    div.innerHTML = `
+      <div class="drink-name">${d.name}</div>
+      <div class="price">${d.price.toFixed(2).replace(".", ",")} €</div>
+      ${c ? `<div class="count">x${c}</div>` : ""}
+    `;
+    div.addEventListener("click", () => {
+      counts[d.name] = c + 1;
+      totalPrice += d.price;
+      if(page.pfandEnabled) pfandSum += d.pfand;
+      update();
+    });
+    addSwipeHandlers(div, index, d);
+    grid.appendChild(div);
+  });
+
+  if(page.pfandEnabled) {
+    const minus = document.createElement("div");
+    minus.className = "drink minus";
+    minus.innerHTML = `
+      <div class="drink-name">Minus PFAND</div>
+      <div class="price">1,00 €</div>
+      ${pfandMinus ? `<div class="count">x${pfandMinus}</div>` : ""}
+    `;
+    minus.addEventListener("click", () => { pfandMinus++; update(); });
+    addSwipeHandlers(minus, 0, {isPfand:true});
+    grid.appendChild(minus);
+  }
+
+  const reset = document.createElement("div");
+  reset.className = "drink reset";
+  reset.innerHTML = `
+    Maske leeren
+    <small>© Christoph Eichlberger</small>
+    <small>FF Untertressleinsbach</small>
+  `;
+  if(currentPage === "FID-Bier&WeinBar") reset.style.gridColumn = "1 / span 2";
+  else reset.style.gridColumn = "auto";
+  reset.onclick = () => { counts = {}; totalPrice=0; pfandSum=0; pfandMinus=0; update(); };
+  grid.appendChild(reset);
+}
+
+function update() {
+  document.getElementById("drinkSum").textContent = totalPrice.toFixed(2).replace(".", ",") + " €";
+  document.getElementById("pfandInfo").textContent = pfandSum + " - " + pfandMinus;
+  document.getElementById("totalSum").textContent = (totalPrice + (pfandSum - pfandMinus)).toFixed(2).replace(".", ",") + " €";
+  render();
+}
+
+render();
+</script>
+
+</body>
+</html>
